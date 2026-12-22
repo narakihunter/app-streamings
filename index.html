@@ -48,12 +48,15 @@ section.on{animation:slideIn .3s ease-out}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 #sc{position:absolute;top:0;bottom:0;left:66px;right:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding-bottom:90px}
 body{padding-left:0;padding-bottom:0}
+
+#loadingMask{position:fixed;inset:0;z-index:100;background:#0b0b0b;color:#fff;display:grid;place-items:center;padding:25px;text-align:center}#loadingMask button{margin:8px;padding:12px;background:#e50914;color:white;border:0;border-radius:8px}#lockerror{max-width:500px}
 </style>
 </head>
 <body>
+<div id="loadingMask"><div id="lockerror">Conectando ao banco de dados…</div></div>
 <div id="sc">
 <header><h1 id="hT">🎬 Streamings</h1><p id="hS">Pessoas, assinaturas, vencimentos e promoções</p></header>
-<div id="abar" style="background:#1a1a1a;border-bottom:1px solid #2a2a2a;padding:8px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:14px"><span id="atxt" class="muted">Backup automático: sem dados ainda</span><button class="btn" id="abtn" style="margin:0;min-height:44px;line-height:normal">Copiar backup</button></div>
+<div id="abar" style="background:#1a1a1a;border-bottom:1px solid #2a2a2a;padding:8px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:14px"><span id="atxt" class="muted">Backup automático: sem dados ainda</span><button class="btn" id="abtn" style="margin:0;min-height:44px;line-height:normal">Copiar backup</button><button class="btn s" id="logout" style="margin:0">Sair</button></div>
 <nav>
 <button data-t="inicio" class="on" id="n0">🏠 Início</button>
 <button data-t="ass" id="n1">📺 Assinaturas</button>
@@ -105,8 +108,8 @@ body{padding-left:0;padding-bottom:0}
   <b style="display:block;margin-top:12px">🔑 Acesso do cliente</b><p class="muted">Atenção: por segurança, as senhas não são salvas no navegador. Não coloque senhas no backup.</p>
   <label>Nome de usuário</label><input id="auser" autocomplete="off">
   <div class="row">
-   <div><label>Senha</label><input id="apass" autocomplete="off"></div>
-   <div><label>Senha do perfil</label><input id="aperf" autocomplete="off"></div>
+   <div><label>Senha</label><input id="apass" disabled placeholder="Não armazene senhas"></div>
+   <div><label>Senha do perfil</label><input id="aperf" disabled placeholder="Não armazene senhas"></div>
   </div>
   <b style="display:block;margin-top:12px">➕ Assinante extra</b>
   <label style="display:flex;gap:8px;align-items:center;color:#f2f2f2"><input type="checkbox" id="aext" style="width:24px;min-height:24px"> Esta assinatura tem assinante extra</label>
@@ -238,7 +241,7 @@ Problema: </textarea>
 <section id="bkp">
  <div class="card">
   <b>Backup dos dados</b>
-  <p class="muted">Os dados são salvos neste navegador, neste aparelho. Podem ser perdidos ao limpar os dados do navegador. Não há sincronização. Senhas não são guardadas automaticamente; não use este app para armazenar senhas. Faça cópias de segurança regularmente.</p>
+  <p class="muted">Os dados são salvos no banco do Cloudflare e podem ser acessados em outros aparelhos com sua senha. Faça cópias de segurança regularmente. Não armazene senhas de serviços neste app.</p>
   <label>🔄 Backup automático (atualiza sozinho a cada alteração)</label>
   <textarea id="abk" readonly></textarea>
   <button class="btn w" id="acp" style="background:#1f8f4a">Copiar backup automático</button>
@@ -257,10 +260,37 @@ Problema: </textarea>
 
 <script>
 var db={pessoas:[],servicos:[],assin:[]};
-var KEY='streamings_app_v1',storageOK=false;
-try { var saved=localStorage.getItem(KEY); if(saved){var data=JSON.parse(saved); if(!Array.isArray(data.pessoas)||!Array.isArray(data.servicos)||!Array.isArray(data.assin)) throw Error('Backup local inválido'); db=data;} storageOK=true; }
-catch(e){ storageOK=false; }
-function saveLocal(){if(!storageOK)return;try{var safe=JSON.parse(JSON.stringify(db));safe.assin.forEach(function(a){delete a.pass;delete a.perf});localStorage.setItem(KEY,JSON.stringify(safe));$('atxt').textContent='✅ Salvo neste navegador (senhas não são salvas)';}catch(e){storageOK=false;$('atxt').textContent='⚠️ Falha ao salvar. Copie o backup antes de sair.';}}
+var KEY='streamings_app_v1',storageOK=true,cloudReady=false,cloudVersion=0,lastConfirmed='',inFlight=false,blocked=false,changeQueued=false;
+function safeDB(){var safe=JSON.parse(JSON.stringify(db));(safe.assin||[]).forEach(function(a){delete a.pass;delete a.perf});return safe;}
+function blockPage(message){blocked=true;var el=$('loadingMask');el.style.display='grid';$('lockerror').innerHTML='';var p=document.createElement('p');p.textContent=message;$('lockerror').appendChild(p);var a=document.createElement('button');a.textContent='Recarregar';a.onclick=function(){location.reload()};$('lockerror').appendChild(a);var b=document.createElement('button');b.textContent='Copiar backup do que está nesta tela';b.onclick=function(){var code=btoa(unescape(encodeURIComponent(JSON.stringify(safeDB()))));navigator.clipboard.writeText(code).then(function(){b.textContent='Copiado'},function(){prompt('Copie este código:',code)})};$('lockerror').appendChild(b);}
+function saveLocal(){
+ if(!cloudReady||blocked)return;
+ var data=safeDB(), json=JSON.stringify(data);
+ if(json===lastConfirmed&&!inFlight)return;
+ if(inFlight){changeQueued=true;return;}
+ inFlight=true;changeQueued=false;$('atxt').textContent='⏳ Salvando na nuvem…';
+ fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:cloudVersion,data:data})}).then(async function(r){
+   if(r.status===401)throw Error('Sua sessão expirou. Copie o backup antes de entrar novamente.');
+   if(r.status===409)throw Error('Os dados foram alterados em outro aparelho. Copie o backup desta tela e depois recarregue para evitar sobrescrever alterações.');
+   if(!r.ok)throw Error('Não foi possível confirmar o salvamento. Copie o backup antes de recarregar.');
+   var res=await r.json();cloudVersion=res.version;lastConfirmed=json;inFlight=false;
+   if(changeQueued||JSON.stringify(safeDB())!==lastConfirmed){saveLocal();return;}
+   $('atxt').textContent='✅ Salvo no banco do Cloudflare';
+ }).catch(function(e){inFlight=false;blockPage(e.message||'Falha de conexão. Copie o backup antes de recarregar.');});
+}
+async function loadCloud(){
+ try{
+  var r=await fetch('/api/state',{cache:'no-store'});if(r.status===401){location.replace('/login');return;}if(!r.ok)throw Error('Não foi possível carregar o banco. Tente novamente.');
+  var result=await r.json();cloudVersion=result.version;
+  if(result.data){db=result.data;lastConfirmed=JSON.stringify(safeDB());}
+  else {db={pessoas:[],servicos:[],assin:[]};lastConfirmed=JSON.stringify(safeDB());}
+  cloudReady=true;render();$('atxt').textContent='✅ Conectado ao banco do Cloudflare';$('loadingMask').style.display='none';
+  var local=null;try{local=localStorage.getItem(KEY)}catch(e){}
+  if(local&&!result.data){var v=document.createElement('div');v.className='card';v.style.borderLeftColor='#f5c518';var p=document.createElement('p');p.textContent='Há dados antigos neste navegador. Eles não foram enviados automaticamente. Use a aba Backup para restaurar seu código salvo.';v.appendChild(p);document.querySelector('main').prepend(v);}
+ }catch(e){blockPage(e.message||'Sem conexão com o banco.');}
+}
+$('logout').onclick=async function(){if(inFlight){alert('Aguarde o salvamento terminar antes de sair.');return;}try{await fetch('/auth/logout',{method:'POST'});location.replace('/login')}catch(e){alert('Não foi possível sair.')}};
+window.addEventListener('beforeunload',function(e){if(inFlight||changeQueued){e.preventDefault();e.returnValue='Aguarde o salvamento terminar.'}});
 var DEF={hT:'🎬 Streamings',hS:'Pessoas, assinaturas, vencimentos e promoções',n0:'🏠 Início',n1:'📺 Assinaturas',n2:'👤 Pessoas',n3:'🎞️ Serviços',n4:'💾 Backup',tAl:'Vencimentos em atenção',tPr:'🔥 Promoções ativas',tMes:'Vencimentos do mês'};
 var MAP={cT:'hT',cS:'hS',c0:'n0',c1:'n1',c2:'n2',c3:'n3',c4:'n4',cAl:'tAl',cPr:'tPr',cMes:'tMes'};
 function cfgGet(k){return (db.cfg&&db.cfg[k])||DEF[k]}
@@ -368,7 +398,7 @@ function renderSol(){var l=db.pend||[];
  bind('[data-rm]',function(b){db.pend=db.pend.filter(function(x){return x.id!==b.dataset.rm});render()});
 }
 var lastN=0;
-function autoBk(){var code=btoa(unescape(encodeURIComponent(JSON.stringify(db))));$('abk').value=code;
+function autoBk(){var code=btoa(unescape(encodeURIComponent(JSON.stringify(safeDB()))));$('abk').value=code;
  var n=db.pessoas.length+db.servicos.length+db.assin.length+(db.pend||[]).length+(db.notas||[]).length;
  $('atxt').textContent=n?'🔄 Backup atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' — copie e guarde':'Backup automático: sem dados ainda'}
 function copyBk(){var t=$('abk');if(!t.value)return;t.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}
@@ -387,7 +417,7 @@ $('nsalvar').onclick=function(){if(!$('ntit').value.trim()&&!$('ntxt').value.tri
  var o={t:$('ntit').value.trim(),x:$('ntxt').value,at:iso(new Date())+'T'+new Date().toTimeString().slice(0,5)};
  if($('nid').value){var n=by(db.notas,$('nid').value);for(var k in o)n[k]=o[k]}else{o.id=uid();db.notas.push(o)}
  nclr();render()};
-function render(){renderNotas();renderLists();renderAss();renderHome();renderSol();applyCfg();autoBk();saveLocal();if(!storageOK)$('atxt').textContent='⚠️ Sem salvamento local. Copie o backup antes de sair.'}
+function render(){renderNotas();renderLists();renderAss();renderHome();renderSol();applyCfg();autoBk();saveLocal();}
 $('glink').onclick=function(){var n=$('mywa').value.replace(/\D/g,'');if(n&&n.length<=11)n='55'+n;$('lnk').value=FORM+(n?'?w='+n:'');$('lnk').select()};
 $('mkdiv').onclick=function(){if(!$('lnk').value)$('glink').onclick();var t=$('divtxt').value.trim()+'\n'+$('lnk').value;$('divfull').value=t;$('divwa').href='https://wa.me/?text='+encodeURIComponent(t)};
 $('divcp').onclick=function(){$('divfull').select()};
@@ -426,9 +456,9 @@ $('ssalvar').onclick=function(){if(!$('snome').value.trim()){$('snome').focus();
  sclr();render()};
 $('bclr').onclick=function(){$('bk').value='';$('bk').focus();$('bmsg').textContent='Campo limpo. Cole o código salvo e toque em Restaurar backup.'};
 $('bpaste').onclick=function(){try{navigator.clipboard.readText().then(function(t){$('bk').value=t;$('bmsg').textContent='Código colado. Toque em Restaurar backup.'},function(){$('bk').focus();$('bmsg').textContent='Seu navegador não deixou colar sozinho: toque e segure no campo e escolha Colar.'})}catch(e){$('bk').focus();$('bmsg').textContent='Toque e segure no campo e escolha Colar.'}};
-$('exp').onclick=function(){$('bk').value=btoa(unescape(encodeURIComponent(JSON.stringify(db))));$('bk').select();$('bmsg').textContent='Backup gerado. Copie o código acima e guarde.'};
-$('imp').onclick=function(){try{var d=JSON.parse(decodeURIComponent(escape(atob($('bk').value.trim()))));if(!d.pessoas||!d.servicos||!d.assin)throw 0;db=d;if(!db.cfg)db.cfg={};if(!db.pend)db.pend=[];if(!db.notas)db.notas=[];render();$('bk').value='';$('bmsg').textContent='Backup restaurado ✅'}catch(e){$('bmsg').textContent='Código inválido.'}};
-render();
+$('exp').onclick=function(){$('bk').value=btoa(unescape(encodeURIComponent(JSON.stringify(safeDB()))));$('bk').select();$('bmsg').textContent='Backup gerado. Copie o código acima e guarde.'};
+$('imp').onclick=function(){if(!confirm('Restaurar substituirá os dados atuais do banco. Você já guardou um backup deles?'))return;try{var d=JSON.parse(decodeURIComponent(escape(atob($('bk').value.trim()))));if(!d.pessoas||!d.servicos||!d.assin)throw 0;db=d;if(!db.cfg)db.cfg={};if(!db.pend)db.pend=[];if(!db.notas)db.notas=[];render();$('bk').value='';$('bmsg').textContent='Backup restaurado ✅'}catch(e){$('bmsg').textContent='Código inválido.'}};
+loadCloud();
 </script>
 </body>
 </html>
