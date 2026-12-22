@@ -1,0 +1,13 @@
+APP STREAMINGS — VERSÃO PARA GITHUB PAGES
+
+Arquivos:
+- index.html: app de gestão.
+- cadastro.html: formulário público de pedidos por WhatsApp.
+
+O app salva dados no navegador e aparelho em que é aberto (localStorage), quando disponível. Não sincroniza entre aparelhos. Limpar os dados do navegador, usar navegação anônima ou trocar de aparelho pode apagar os dados. Mantenha backups em local seguro.
+
+SEGURANÇA: O app não tem login nem controle de acesso. Não armazene senhas ou dados sensíveis nele. As senhas dos formulários não são gravadas automaticamente no armazenamento local, mas podem aparecer em cópias de backup. O repositório deve conter somente o código, nunca arquivos de backup ou dados de clientes.
+
+CADASTRO: o cliente envia pedido pelo WhatsApp. O responsável precisa colar o código no app e aprovar; não há conexão automática com banco de dados.
+
+Atenção: esta cópia é separada do site da Zapia. Para levar seus dados, use o código de backup do aplicativo original e a opção Restaurar backup na cópia GitHub. Senhas não são salvas automaticamente depois de restaurar. Reveja e guarde seu backup anterior antes de restaurar, pois a restauração substitui os dados no app.

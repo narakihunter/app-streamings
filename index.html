@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Streamings — Assinaturas e Clientes</title>
+<meta name="description" content="Cadastro de pessoas, assinaturas de streaming, vencimentos e promoções.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e50914">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.4 system-ui,sans-serif;background:#0b0b0b;color:#f2f2f2;padding-bottom:90px}
+header{background:linear-gradient(135deg,#e50914,#7a0309);padding:18px 16px;box-shadow:0 2px 10px #e5091455}
+header h1{margin:0;font-size:21px}header p{margin:4px 0 0;font-size:14px;opacity:.85}
+nav{display:flex;gap:4px;padding:8px;background:#141414;position:sticky;top:0;z-index:5;border-bottom:1px solid #2a2a2a;overflow-x:auto}
+nav button{flex:1;min-height:44px;border:0;border-radius:8px;background:#222;color:#ddd;font-size:15px;white-space:nowrap;padding:0 10px}
+nav button.on{background:#e50914;color:#fff;font-weight:600}
+main{max-width:760px;margin:0 auto;padding:12px}
+section{display:none}section.on{display:block}
+.card{background:#171717;border-radius:14px;padding:14px;margin-bottom:12px;border:1px solid #2a2a2a;border-left:4px solid #e50914}
+label{display:block;font-size:14px;margin-top:8px;color:#aaa}
+input,select,textarea{width:100%;min-height:44px;font-size:16px;padding:8px;border:1px solid #3a3a3a;border-radius:8px;background:#0f0f0f;color:#fff}
+textarea{min-height:100px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{min-height:44px;border:0;border-radius:10px;background:#e50914;color:#fff;font-size:16px;padding:0 14px;margin:8px 6px 0 0;display:inline-block;line-height:44px;text-decoration:none;cursor:pointer}
+.btn.s{background:#3a3a3a}.btn.d{background:#8b0000}.btn.w{background:#1f8f4a}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;background:#2a2a2a;margin-right:4px}
+.late{background:#e50914;color:#fff}.soon{background:#f5c518;color:#000}.ok{background:#1f8f4a;color:#fff}.promo{background:#fff;color:#e50914;font-weight:700}
+.muted{color:#999;font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:center;margin:6px 0}
+.top button{min-height:44px;min-width:44px;border:0;border-radius:8px;background:#e50914;color:#fff;font-size:18px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal div{min-height:48px;background:#171717;border-radius:6px;padding:3px;font-size:13px;text-align:center}
+.cal .h{min-height:auto;background:none;font-weight:600;color:#999}
+.cal .has{background:#e50914;font-weight:700;color:#fff}.cal .has small{display:block;font-size:11px}
+.cal .today{outline:2px solid #fff}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat b{font-size:18px;color:#ff4b55}
+h3{margin:14px 0 6px}
+
+body{padding-left:66px}
+nav{position:fixed;left:0;top:0;bottom:0;width:64px;flex-direction:column;gap:6px;padding:8px 4px;overflow-y:auto;overflow-x:hidden;border-bottom:0;border-right:1px solid #2a2a2a;z-index:20}
+nav button{flex:none;width:100%;min-height:56px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.1;transition:background .2s,transform .15s}
+nav button:active{transform:scale(.94)}
+nav .ic{font-size:22px}nav .lb{font-size:10px;max-width:56px;overflow:hidden;text-overflow:ellipsis}
+nav button.on{box-shadow:0 0 0 2px #fff3 inset}
+section.on{animation:slideIn .3s ease-out}
+@keyframes slideIn{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+#sc{position:absolute;top:0;bottom:0;left:66px;right:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding-bottom:90px}
+body{padding-left:0;padding-bottom:0}
+</style>
+</head>
+<body>
+<div id="sc">
+<header><h1 id="hT">🎬 Streamings</h1><p id="hS">Pessoas, assinaturas, vencimentos e promoções</p></header>
+<div id="abar" style="background:#1a1a1a;border-bottom:1px solid #2a2a2a;padding:8px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:14px"><span id="atxt" class="muted">Backup automático: sem dados ainda</span><button class="btn" id="abtn" style="margin:0;min-height:44px;line-height:normal">Copiar backup</button></div>
+<nav>
+<button data-t="inicio" class="on" id="n0">🏠 Início</button>
+<button data-t="ass" id="n1">📺 Assinaturas</button>
+<button data-t="pes" id="n2">👤 Pessoas</button>
+<button data-t="srv" id="n3">🎞️ Serviços</button>
+<button data-t="sol" id="nS">📥 Solicitações</button>
+<button data-t="not" id="nN">📝 Notas</button>
+<button data-t="bkp" id="n4">💾 Backup</button>
+<button data-t="cfg" id="nC">⚙️ Ajustes</button>
+</nav>
+<main>
+<noscript><div class="card">Abra esta página em um navegador com JavaScript ativado para usar o app.</div></noscript>
+
+<section id="inicio" class="on">
+ <div class="card"><b id="tAl">Vencimentos em atenção</b><div id="alerts" class="muted">Carregando…</div></div>
+ <div class="card"><b id="tPr">🔥 Promoções ativas</b><div id="promos" class="muted"></div></div>
+ <div class="card stat" id="stats"></div>
+ <div class="card"><b>📊 Assinantes por serviço</b><div id="dash" style="margin-top:8px"></div></div>
+ <div class="top"><button id="prev" aria-label="Mês anterior">‹</button><b id="mlabel"></b><button id="next" aria-label="Próximo mês">›</button></div>
+ <div class="cal" id="grid"></div>
+ <h3 id="tMes">Vencimentos do mês</h3><div id="monthList"></div>
+</section>
+
+<section id="ass">
+ <div class="card">
+  <b id="atitle">Nova assinatura</b>
+  <input type="hidden" id="aid">
+  <label>Pessoa</label><select id="apes"></select>
+  <label>Serviço de streaming</label><select id="asrv"></select>
+  <label>Plano / tela (opcional)</label><input id="aplano" placeholder="Ex.: Premium 4 telas">
+  <div class="row">
+   <div><label>Data de assinatura</label><input id="aini" type="date"></div>
+   <div><label>Próximo vencimento</label><input id="aven" type="date"></div>
+  </div>
+  <div class="row">
+   <div><label>Valor mensal (R$)</label><input id="aval" type="number" step="0.01" inputmode="decimal"></div>
+   <div><label>Renovação (meses)</label><input id="aren" type="number" min="1" value="1"></div>
+  </div>
+  <div class="row">
+   <div><label>Multa por atraso (R$)</label><input id="amul" type="number" step="0.01" min="0" value="0" inputmode="decimal"></div>
+   <div><label>Juros por dia de atraso (R$)</label><input id="ajur" type="number" step="0.01" min="0" value="0" inputmode="decimal"></div>
+  </div>
+  <p class="muted">Cobrados só depois do vencimento. Cada assinatura tem o seu valor.</p>
+  <label>Promoção (opcional)</label><input id="apromo" placeholder="Ex.: 3 meses por R$ 9,90">
+  <div class="row">
+   <div><label>Valor promocional (R$)</label><input id="apval" type="number" step="0.01" inputmode="decimal"></div>
+   <div><label>Promoção válida até</label><input id="apfim" type="date"></div>
+  </div>
+  <b style="display:block;margin-top:12px">🔑 Acesso do cliente</b><p class="muted">Atenção: por segurança, as senhas não são salvas no navegador. Não coloque senhas no backup.</p>
+  <label>Nome de usuário</label><input id="auser" autocomplete="off">
+  <div class="row">
+   <div><label>Senha</label><input id="apass" autocomplete="off"></div>
+   <div><label>Senha do perfil</label><input id="aperf" autocomplete="off"></div>
+  </div>
+  <b style="display:block;margin-top:12px">➕ Assinante extra</b>
+  <label style="display:flex;gap:8px;align-items:center;color:#f2f2f2"><input type="checkbox" id="aext" style="width:24px;min-height:24px"> Esta assinatura tem assinante extra</label>
+  <div class="row">
+   <div><label>Nome do extra</label><input id="aextn"></div>
+   <div><label>Valor do extra (R$/mês)</label><input id="aextv" type="number" step="0.01" min="0" value="0" inputmode="decimal"></div>
+  </div>
+  <label>Observações</label><input id="aobs">
+  <button class="btn" id="asalvar">Salvar assinatura</button>
+  <button class="btn s" id="alimpar">Limpar</button>
+ </div>
+ <input id="busca" placeholder="🔎 Buscar pessoa ou serviço…">
+ <div id="alista" style="margin-top:10px"></div>
+</section>
+
+<section id="pes">
+ <div class="card">
+  <b id="ptitle">Nova pessoa</b>
+  <input type="hidden" id="pid">
+  <label>Nome</label><input id="pnome">
+  <label>Celular (com DDD)</label><input id="pcel" type="tel" placeholder="95 99999-9999">
+  <label>E-mail</label><input id="pmail" type="email">
+  <label>Observações</label><input id="pobs">
+  <button class="btn" id="psalvar">Salvar pessoa</button>
+  <button class="btn s" id="plimpar">Limpar</button>
+ </div>
+ <div id="plista"></div>
+</section>
+
+<section id="srv">
+ <div class="card">
+  <b id="stitle">Novo serviço</b>
+  <input type="hidden" id="sid">
+  <label>Nome (Netflix, Disney+, Max…)</label><input id="snome" list="sugs">
+  <datalist id="sugs"><option value="Netflix"><option value="Disney+"><option value="Max"><option value="Prime Video"><option value="Globoplay"><option value="Apple TV+"><option value="Paramount+"><option value="Spotify"><option value="YouTube Premium"><option value="Crunchyroll"></datalist>
+  <label>Valor padrão mensal (R$)</label><input id="sval" type="number" step="0.01" inputmode="decimal">
+  <div class="row">
+   <div><label>Multa padrão por atraso (R$)</label><input id="smul" type="number" step="0.01" min="0" value="0" inputmode="decimal"></div>
+   <div><label>Juros padrão por dia (R$)</label><input id="sjur" type="number" step="0.01" min="0" value="0" inputmode="decimal"></div>
+  </div>
+  <label>Promoção atual do serviço (opcional)</label><input id="spromo" placeholder="Ex.: 50% off nos 2 primeiros meses">
+  <label>Promoção válida até</label><input id="sfim" type="date">
+  <button class="btn" id="ssalvar">Salvar serviço</button>
+  <button class="btn s" id="slimpar">Limpar</button>
+ </div>
+ <div id="slista"></div>
+</section>
+
+<section id="sol">
+ <div class="card">
+  <b>🔗 Link de cadastro para clientes</b>
+  <p class="muted">Digite seu WhatsApp com DDD. O link gerado abre o formulário e o cliente envia o cadastro direto para você.</p>
+  <label>Seu WhatsApp</label><input id="mywa" type="tel" placeholder="95 99999-9999">
+  <button class="btn" id="glink">Gerar link</button>
+  <input id="lnk" readonly style="margin-top:8px" placeholder="O link aparece aqui">
+ </div>
+ <div class="card">
+  <b>📣 Texto de divulgação</b>
+  <p class="muted">Edite a mensagem. O link de cadastro é colocado no final automaticamente.</p>
+  <textarea id="divtxt" style="min-height:150px">🎬 Quer assistir seus streamings favoritos pagando menos?
+Temos Netflix, Disney+, Max, Prime Video e muito mais, com planos acessíveis e promoções especiais! 🔥
+
+👉 Faça seu cadastro rápido pelo link abaixo e receba a confirmação pelo WhatsApp:</textarea>
+  <button class="btn" id="mkdiv">Montar mensagem</button>
+  <label>Mensagem pronta (texto + link)</label>
+  <textarea id="divfull" readonly style="min-height:190px"></textarea>
+  <a class="btn w" id="divwa" target="_blank" href="#">Compartilhar no WhatsApp</a>
+  <button class="btn s" id="divcp">Selecionar texto</button>
+ </div>
+ <div class="card">
+  <b>🛟 Link de suporte</b>
+  <p class="muted">O cliente toca no link e o WhatsApp abre com a mensagem pedindo suporte, já endereçada a você. Usa o WhatsApp digitado acima.</p>
+  <label>Mensagem que o cliente vai enviar (editável)</label>
+  <textarea id="suptxt" style="min-height:120px">Olá! Preciso de suporte com minha assinatura de streaming. 🙏
+Meu nome: 
+Serviço: 
+Problema: </textarea>
+  <button class="btn" id="mksup">Gerar link de suporte</button>
+  <label>Link de suporte</label>
+  <input id="suplnk" readonly placeholder="O link aparece aqui">
+  <label>Texto para enviar aos clientes</label>
+  <textarea id="supfull" readonly style="min-height:110px"></textarea>
+  <a class="btn w" id="supwa" target="_blank" href="#">Compartilhar no WhatsApp</a>
+  <button class="btn s" id="supcp">Selecionar texto</button>
+ </div>
+ <div class="card">
+  <b>📥 Receber cadastro</b>
+  <p class="muted">Cole aqui a mensagem que o cliente enviou no seu WhatsApp.</p>
+  <textarea id="paste" placeholder="Cole a mensagem com o código STRM:…"></textarea>
+  <button class="btn" id="addsol">Adicionar à lista</button>
+  <div id="smsg" class="muted"></div>
+ </div>
+ <div id="sollist"></div>
+</section>
+
+<section id="not">
+ <div class="card">
+  <b id="ntitle">Nova nota</b>
+  <input type="hidden" id="nid">
+  <label>Título</label><input id="ntit" placeholder="Ex.: Lembretes, contas, ideias">
+  <label>Anotação</label><textarea id="ntxt" style="min-height:160px" placeholder="Escreva aqui…"></textarea>
+  <button class="btn" id="nsalvar">Salvar nota</button>
+  <button class="btn s" id="nlimpar">Limpar</button>
+ </div>
+ <input id="nbusca" placeholder="🔎 Buscar nas notas…">
+ <div id="nlista" style="margin-top:10px"></div>
+</section>
+
+<section id="cfg">
+ <div class="card">
+  <b>Personalizar títulos</b>
+  <p class="muted">Edite os textos e toque em Aplicar. Pode usar emoji.</p>
+  <label>Título do cabeçalho</label><input id="cT">
+  <label>Subtítulo do cabeçalho</label><input id="cS">
+  <label>Nome da aba 1 (Início)</label><input id="c0">
+  <label>Nome da aba 2 (Assinaturas)</label><input id="c1">
+  <label>Nome da aba 3 (Pessoas)</label><input id="c2">
+  <label>Nome da aba 4 (Serviços)</label><input id="c3">
+  <label>Nome da aba 5 (Backup)</label><input id="c4">
+  <label>Título dos alertas de vencimento</label><input id="cAl">
+  <label>Título das promoções</label><input id="cPr">
+  <label>Título da lista do mês</label><input id="cMes">
+  <button class="btn" id="capl">Aplicar</button>
+  <button class="btn s" id="crst">Restaurar padrão</button>
+  <div id="cmsg" class="muted"></div>
+ </div>
+</section>
+
+<section id="bkp">
+ <div class="card">
+  <b>Backup dos dados</b>
+  <p class="muted">Os dados são salvos neste navegador, neste aparelho. Podem ser perdidos ao limpar os dados do navegador. Não há sincronização. Senhas não são guardadas automaticamente; não use este app para armazenar senhas. Faça cópias de segurança regularmente.</p>
+  <label>🔄 Backup automático (atualiza sozinho a cada alteração)</label>
+  <textarea id="abk" readonly></textarea>
+  <button class="btn w" id="acp" style="background:#1f8f4a">Copiar backup automático</button>
+  <hr style="border:0;border-top:1px solid #2a2a2a;margin:14px 0">
+  <button class="btn" id="exp">Gerar backup</button>
+  <button class="btn s" id="imp">Restaurar backup</button>
+  <label>♻️ Restaurar: apague o texto e cole aqui o código que você salvou</label>
+  <textarea id="bk" placeholder="Cole aqui o código salvo (começa com letras e números, bem longo)"></textarea>
+  <button class="btn s" id="bclr">🗑️ Apagar texto</button>
+  <button class="btn s" id="bpaste">📋 Colar</button>
+  <div id="bmsg" class="muted"></div>
+ </div>
+</section>
+</main>
+</div>
+
+<script>
+var db={pessoas:[],servicos:[],assin:[]};
+var KEY='streamings_app_v1',storageOK=false;
+try { var saved=localStorage.getItem(KEY); if(saved){var data=JSON.parse(saved); if(!Array.isArray(data.pessoas)||!Array.isArray(data.servicos)||!Array.isArray(data.assin)) throw Error('Backup local inválido'); db=data;} storageOK=true; }
+catch(e){ storageOK=false; }
+function saveLocal(){if(!storageOK)return;try{var safe=JSON.parse(JSON.stringify(db));safe.assin.forEach(function(a){delete a.pass;delete a.perf});localStorage.setItem(KEY,JSON.stringify(safe));$('atxt').textContent='✅ Salvo neste navegador (senhas não são salvas)';}catch(e){storageOK=false;$('atxt').textContent='⚠️ Falha ao salvar. Copie o backup antes de sair.';}}
+var DEF={hT:'🎬 Streamings',hS:'Pessoas, assinaturas, vencimentos e promoções',n0:'🏠 Início',n1:'📺 Assinaturas',n2:'👤 Pessoas',n3:'🎞️ Serviços',n4:'💾 Backup',tAl:'Vencimentos em atenção',tPr:'🔥 Promoções ativas',tMes:'Vencimentos do mês'};
+var MAP={cT:'hT',cS:'hS',c0:'n0',c1:'n1',c2:'n2',c3:'n3',c4:'n4',cAl:'tAl',cPr:'tPr',cMes:'tMes'};
+function cfgGet(k){return (db.cfg&&db.cfg[k])||DEF[k]}
+function navSet(el,t){var m=t.match(/^(\S+)\s+(.*)$/);var ic=m&&/[^\x00-\x7f]/.test(m[1])?m[1]:'',lb=m&&ic?m[2]:t;el.innerHTML='<span class="ic">'+esc(ic||lb.charAt(0))+'</span><span class="lb">'+esc(ic?lb:'')+'</span>'}
+function applyCfg(){for(var f in MAP){var k=MAP[f];if(/^n\d$/.test(k))navSet($(k),cfgGet(k));else $(k).textContent=cfgGet(k);$(f).value=cfgGet(k)}navSet($("nS"),"📥 Pedidos");navSet($("nC"),"⚙️ Ajustes");navSet($("nN"),"📝 Notas");document.title=cfgGet('hT').replace(/^[^\w]+/,'')||'Streamings'}
+function $(i){return document.getElementById(i)}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function brl(v){return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
+function pd(s){if(!s)return null;var p=s.split('-');return new Date(+p[0],p[1]-1,+p[2])}
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function br(s){return s?s.split('-').reverse().join('/'):'—'}
+var today=new Date();today.setHours(0,0,0,0);
+function diff(s){var d=pd(s);return d?Math.round((d-today)/864e5):null}
+var cur=new Date(today.getFullYear(),today.getMonth(),1);
+function by(l,id){return l.filter(function(x){return x.id===id})[0]}
+function sel(id,l,ph,f){$(id).innerHTML='<option value="">'+ph+'</option>'+l.map(function(x){return '<option value="'+x.id+'">'+esc(f(x))+'</option>'}).join('')}
+
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){
+ document.querySelectorAll('nav button').forEach(function(x){x.classList.remove('on')});
+ document.querySelectorAll('section').forEach(function(x){x.classList.remove('on')});
+ b.classList.add('on');$(b.dataset.t).classList.add('on');render();$('sc').scrollTop=0}});
+
+function promoOn(a){return a.pfim&&diff(a.pfim)>=0&&(a.promo||a.pval)}
+function valor(a){return (promoOn(a)&&a.pval?a.pval:a.val)+(a.ext?Number(a.extv||0):0)}
+function st(a){var d=diff(a.ven);if(d===null)return['','Sem data'];
+ if(d<0)return['late','Vencida há '+(-d)+' d'];if(d===0)return['soon','Vence hoje'];
+ if(d<=7)return['soon','Vence em '+d+' d'];return['ok','Vence em '+d+' d']}
+function atraso(a){var d=diff(a.ven);if(d===null||d>=0)return{dias:0,multa:0,juros:0,total:valor(a)};var dias=-d,m=Number(a.mul||0),j=Number(a.jur||0)*dias;return{dias:dias,multa:m,juros:j,total:valor(a)+m+j}}
+function wa(a){var p=by(db.pessoas,a.pessoa)||{},s=by(db.servicos,a.srv)||{};var n=(p.cel||'').replace(/\D/g,'');if(n&&n.length<=11)n='55'+n;
+ var m='Olá '+(p.nome||'')+', tudo bem? Sua assinatura de '+(s.nome||'streaming')+' vence em '+br(a.ven)+'. Valor: '+brl(valor(a))+'. Podemos renovar?';
+ var z=atraso(a);if(z.dias>0)m='Olá '+(p.nome||'')+', sua assinatura de '+(s.nome||'streaming')+' venceu em '+br(a.ven)+' (atraso de '+z.dias+' dias). Valor: '+brl(valor(a))+' + multa '+brl(z.multa)+' + juros '+brl(z.juros)+' = '+brl(z.total)+'. Podemos regularizar?';
+ return 'https://wa.me/'+n+'?text='+encodeURIComponent(m)}
+function addM(s,m){var d=pd(s)||new Date(),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+m);var last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return iso(d)}
+
+function renderLists(){
+ sel('apes',db.pessoas,'— Escolha —',function(p){return p.nome});
+ sel('asrv',db.servicos,'— Escolha —',function(s){return s.nome});
+ $('plista').innerHTML=db.pessoas.length?db.pessoas.map(function(p){var n=db.assin.filter(function(a){return a.pessoa===p.id}).length;
+  return '<div class="card"><b>'+esc(p.nome)+'</b> <span class="tag">'+n+' assinatura(s)</span><div>📞 '+esc(p.cel)+(p.mail?'<br>✉️ '+esc(p.mail):'')+'</div>'+(p.obs?'<div class="muted">'+esc(p.obs)+'</div>':'')+'<button class="btn s" data-pe="'+p.id+'">Editar</button><button class="btn d" data-pd="'+p.id+'">Excluir</button></div>'}).join(''):'<p class="muted">Nenhuma pessoa cadastrada.</p>';
+ $('slista').innerHTML=db.servicos.length?db.servicos.map(function(s){
+  return '<div class="card"><b>'+esc(s.nome)+'</b> <span class="tag">'+brl(s.val)+'</span>'+(s.mul||s.jur?'<span class="tag late">Multa '+brl(s.mul)+' + '+brl(s.jur)+'/dia</span>':'')+(s.promo&&s.fim&&diff(s.fim)>=0?' <span class="tag promo">🔥 '+esc(s.promo)+' até '+br(s.fim)+'</span>':'')+'<br><button class="btn s" data-se="'+s.id+'">Editar</button><button class="btn d" data-sd="'+s.id+'">Excluir</button></div>'}).join(''):'<p class="muted">Nenhum serviço cadastrado.</p>';
+ bind('[data-pe]',function(b){var p=by(db.pessoas,b.dataset.pe);$('pid').value=p.id;$('pnome').value=p.nome;$('pcel').value=p.cel||'';$('pmail').value=p.mail||'';$('pobs').value=p.obs||'';$('ptitle').textContent='Editando pessoa';$('sc').scrollTop=0});
+ bind('[data-se]',function(b){var s=by(db.servicos,b.dataset.se);$('sid').value=s.id;$('snome').value=s.nome;$('sval').value=s.val;$('spromo').value=s.promo||'';$('sfim').value=s.fim||'';$('smul').value=s.mul||0;$('sjur').value=s.jur||0;$('stitle').textContent='Editando serviço';$('sc').scrollTop=0});
+ bind('[data-pd]',function(b){conf(b,function(){db.pessoas=db.pessoas.filter(function(x){return x.id!==b.dataset.pd});db.assin=db.assin.filter(function(a){return a.pessoa!==b.dataset.pd})})});
+ bind('[data-sd]',function(b){conf(b,function(){db.servicos=db.servicos.filter(function(x){return x.id!==b.dataset.sd});db.assin=db.assin.filter(function(a){return a.srv!==b.dataset.sd})})});
+}
+function bind(q,f){document.querySelectorAll(q).forEach(function(b){b.onclick=function(){f(b)}})}
+function conf(b,f){if(b.dataset.ok){f();render()}else{b.dataset.ok=1;b.textContent='Confirmar?'}}
+
+function renderAss(){
+ var q=$('busca').value.toLowerCase();
+ var l=db.assin.filter(function(a){var p=by(db.pessoas,a.pessoa)||{},s=by(db.servicos,a.srv)||{};return (p.nome+' '+s.nome+' '+(a.plano||'')+' '+(a.user||'')).toLowerCase().indexOf(q)>-1}).sort(function(a,b){return (a.ven||'9').localeCompare(b.ven||'9')});
+ $('alista').innerHTML=l.length?l.map(function(a){var p=by(db.pessoas,a.pessoa)||{nome:'(removida)'},s=by(db.servicos,a.srv)||{nome:'(removido)'},t=st(a);
+  return '<div class="card"><b>'+esc(s.nome)+'</b> — '+esc(p.nome)+' <span class="tag '+t[0]+'">'+t[1]+'</span>'+(promoOn(a)?' <span class="tag promo">🔥 Promo</span>':'')+
+  '<div class="muted">'+esc(a.plano)+'</div><div>Assinou em: '+br(a.ini)+' · Vence: <b>'+br(a.ven)+'</b></div><div>Valor: <b>'+brl(valor(a))+'</b>'+(promoOn(a)?' <span class="muted">(normal '+brl(a.val)+')</span>':'')+'</div>'+(atraso(a).dias?'<div style="color:#ff4b55">⚠️ Atraso '+atraso(a).dias+' d: multa '+brl(atraso(a).multa)+' + juros '+brl(atraso(a).juros)+' → <b>Total '+brl(atraso(a).total)+'</b></div>':(Number(a.mul)||Number(a.jur)?'<div class="muted">Se atrasar: multa '+brl(a.mul)+' + '+brl(a.jur)+'/dia</div>':''))+
+  (a.user||a.pass||a.perf?'<div class="muted">🔑 Usuário: '+esc(a.user)+' · Senha: '+esc(a.pass)+' · Perfil: '+esc(a.perf)+'</div>':'')+(a.ext?'<div>➕ <span class="tag promo">Assinante extra</span> '+esc(a.extn)+' · '+brl(a.extv)+'/mês</div>':'')+(a.promo?'<div class="muted">Promoção: '+esc(a.promo)+(a.pfim?' até '+br(a.pfim):'')+'</div>':'')+(a.obs?'<div class="muted">'+esc(a.obs)+'</div>':'')+
+  '<a class="btn w" target="_blank" href="'+wa(a)+'">Avisar no WhatsApp</a><button class="btn" data-r="'+a.id+'">Renovar +'+(a.ren||1)+' m</button><button class="btn s" data-e="'+a.id+'">Editar</button><button class="btn d" data-d="'+a.id+'">Excluir</button></div>'}).join(''):'<p class="muted">Nenhuma assinatura cadastrada.</p>';
+ bind('[data-e]',function(b){var a=by(db.assin,b.dataset.e);$('aid').value=a.id;$('apes').value=a.pessoa;$('asrv').value=a.srv;
+  [['aplano','plano'],['aini','ini'],['aven','ven'],['aval','val'],['aren','ren'],['apromo','promo'],['apval','pval'],['apfim','pfim'],['aobs','obs'],['auser','user'],['apass','pass'],['aperf','perf'],['aextn','extn'],['aextv','extv'],['amul','mul'],['ajur','jur']].forEach(function(k){$(k[0]).value=a[k[1]]==null?'':a[k[1]]});$('aext').checked=!!a.ext;$('atitle').textContent='Editando assinatura';$('sc').scrollTop=0});
+ bind('[data-d]',function(b){conf(b,function(){db.assin=db.assin.filter(function(x){return x.id!==b.dataset.d})})});
+ bind('[data-r]',function(b){var a=by(db.assin,b.dataset.r);a.ven=addM(a.ven,+a.ren||1);render()});
+}
+function renderDash(){
+ var tot=db.assin.length,ext=db.assin.filter(function(a){return a.ext}).length;
+ var l=db.servicos.map(function(s){var as=db.assin.filter(function(a){return a.srv===s.id});var pe={};as.forEach(function(a){pe[a.pessoa]=1});
+  return{n:s.nome,pes:Object.keys(pe).length,ass:as.length,ext:as.filter(function(a){return a.ext}).length,rec:as.reduce(function(t,a){return t+Number(valor(a)||0)},0)}}).sort(function(a,b){return b.ass-a.ass});
+ var mx=Math.max.apply(null,l.map(function(x){return x.ass}).concat([1]));
+ $('dash').innerHTML=l.length?l.map(function(x){return '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between"><b>'+esc(x.n)+'</b><span>'+x.pes+' pessoa(s)'+(x.ext?' · ➕ '+x.ext+' extra(s)':'')+'</span></div><div style="background:#2a2a2a;border-radius:6px;height:12px;margin:4px 0"><div style="background:#e50914;height:12px;border-radius:6px;width:'+Math.round(x.ass/mx*100)+'%"></div></div><div class="muted">'+x.ass+' assinatura(s) · '+brl(x.rec)+'/mês</div></div>'}).join('')+'<div class="muted" style="border-top:1px solid #2a2a2a;padding-top:8px">Total: <b>'+tot+'</b> assinaturas · <b>'+ext+'</b> com assinante extra</div>':'Cadastre serviços e assinaturas para ver o painel.';
+}
+function renderHome(){renderDash();
+ var y=cur.getFullYear(),m=cur.getMonth();
+ $('mlabel').textContent=cur.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+ var first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),h='';
+ var ms=db.assin.filter(function(a){var d=pd(a.ven);return d&&d.getFullYear()===y&&d.getMonth()===m}).sort(function(a,b){return a.ven.localeCompare(b.ven)});
+ ['D','S','T','Q','Q','S','S'].forEach(function(d){h+='<div class="h">'+d+'</div>'});
+ for(var i=0;i<first;i++)h+='<div></div>';
+ for(var d=1;d<=days;d++){var s=iso(new Date(y,m,d));var n=ms.filter(function(a){return a.ven===s}).length;
+  h+='<div class="'+(n?'has ':'')+(s===iso(today)?'today':'')+'">'+d+(n?'<small>'+n+' venc.</small>':'')+'</div>'}
+ $('grid').innerHTML=h;
+ $('monthList').innerHTML=ms.length?ms.map(function(a){var p=by(db.pessoas,a.pessoa)||{nome:'?'},s=by(db.servicos,a.srv)||{nome:'?'};return '<div class="card"><b>'+br(a.ven)+'</b> — '+esc(s.nome)+' · '+esc(p.nome)+'<div>'+brl(valor(a))+'</div><a class="btn w" target="_blank" href="'+wa(a)+'">Avisar</a></div>'}).join(''):'<p class="muted">Nenhum vencimento neste mês.</p>';
+ var al=db.assin.filter(function(a){var d=diff(a.ven);return d!==null&&d<=7}).sort(function(a,b){return a.ven.localeCompare(b.ven)});
+ $('alerts').innerHTML=al.length?al.map(function(a){var p=by(db.pessoas,a.pessoa)||{nome:'?'},s=by(db.servicos,a.srv)||{nome:'?'},t=st(a);return '<div style="margin-top:6px"><span class="tag '+t[0]+'">'+t[1]+'</span> <b>'+esc(s.nome)+'</b> · '+esc(p.nome)+' — '+brl(atraso(a).total)+' <a target="_blank" style="color:#ff4b55" href="'+wa(a)+'">💬</a></div>'}).join(''):'Nenhum vencimento nos próximos 7 dias. ✅';
+ var pr=db.assin.filter(promoOn).map(function(a){var p=by(db.pessoas,a.pessoa)||{nome:'?'},s=by(db.servicos,a.srv)||{nome:'?'};return '<div style="margin-top:6px">🔥 <b>'+esc(s.nome)+'</b> · '+esc(p.nome)+': '+esc(a.promo||'Valor promocional')+' (até '+br(a.pfim)+')</div>'}).join('');
+ var ps=db.servicos.filter(function(s){return s.promo&&s.fim&&diff(s.fim)>=0}).map(function(s){return '<div style="margin-top:6px">🔥 <b>'+esc(s.nome)+'</b>: '+esc(s.promo)+' (até '+br(s.fim)+')</div>'}).join('');
+ $('promos').innerHTML=(pr+ps)||'Nenhuma promoção ativa.';
+ var tot=db.assin.reduce(function(t,a){return t+Number(valor(a)||0)},0);
+ $('stats').innerHTML='<div>Pessoas<br><b>'+db.pessoas.length+'</b></div><div>Assinaturas<br><b>'+db.assin.length+'</b></div><div>Receita mensal<br><b>'+brl(tot)+'</b></div><div>Vencidas<br><b>'+db.assin.filter(function(a){return diff(a.ven)<0}).length+'</b></div>';
+}
+var FORM=new URL('cadastro.html',window.location.href).href;
+function renderSol(){var l=db.pend||[];
+ $('sollist').innerHTML=l.length?l.map(function(r){var d=r.d,tg=r.st==='pend'?'<span class="tag soon">Aguardando</span>':r.st==='ok'?'<span class="tag ok">Aceito</span>':'<span class="tag late">Recusado</span>';
+  var n=(d.cel||'').replace(/\D/g,'');if(n&&n.length<=11)n='55'+n;
+  var msg=r.st==='ok'?'Olá '+d.nome+', seu cadastro de '+d.srv+' foi aprovado! ✅ Vencimento: '+br(r.ven)+'.':'Olá '+d.nome+', infelizmente não conseguimos aprovar seu cadastro de '+d.srv+' agora.';
+  return '<div class="card"><b>'+esc(d.nome)+'</b> '+tg+'<div>🎞️ '+esc(d.srv)+(d.obs?' · '+esc(d.obs):'')+'</div><div>📞 '+esc(d.cel)+(d.mail?'<br>✉️ '+esc(d.mail):'')+'</div><div class="muted">Início desejado: '+br(d.ini)+'</div>'+
+  (r.st==='pend'?'<button class="btn w" data-ac="'+r.id+'" style="background:#1f8f4a">✅ Aceitar</button><button class="btn d" data-rc="'+r.id+'">❌ Recusar</button>':'<a class="btn w" target="_blank" href="https://wa.me/'+n+'?text='+encodeURIComponent(msg)+'">Avisar cliente</a><button class="btn s" data-rm="'+r.id+'">Remover</button>')+'</div>'}).join(''):'<p class="muted">Nenhuma solicitação recebida.</p>';
+ bind('[data-ac]',function(b){var r=by(db.pend,b.dataset.ac),d=r.d;
+  var p=db.pessoas.filter(function(x){return (x.cel||'').replace(/\D/g,'')===(d.cel||'').replace(/\D/g,'')})[0];
+  if(!p){p={id:uid(),nome:d.nome,cel:d.cel,mail:d.mail,obs:'Cadastro via link'};db.pessoas.push(p)}
+  var sv=db.servicos.filter(function(x){return x.nome.toLowerCase()===d.srv.toLowerCase()})[0];
+  if(!sv){sv={id:uid(),nome:d.srv,val:0,promo:'',fim:'',mul:0,jur:0};db.servicos.push(sv)}
+  var ini=d.ini||iso(today);var a={id:uid(),pessoa:p.id,srv:sv.id,plano:d.obs||'',ini:ini,ven:addM(ini,1),val:sv.val||0,ren:1,promo:'',pval:0,pfim:'',obs:'',mul:sv.mul||0,jur:sv.jur||0};
+  db.assin.push(a);r.st='ok';r.ven=a.ven;render()});
+ bind('[data-rc]',function(b){by(db.pend,b.dataset.rc).st='no';render()});
+ bind('[data-rm]',function(b){db.pend=db.pend.filter(function(x){return x.id!==b.dataset.rm});render()});
+}
+var lastN=0;
+function autoBk(){var code=btoa(unescape(encodeURIComponent(JSON.stringify(db))));$('abk').value=code;
+ var n=db.pessoas.length+db.servicos.length+db.assin.length+(db.pend||[]).length+(db.notas||[]).length;
+ $('atxt').textContent=n?'🔄 Backup atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' — copie e guarde':'Backup automático: sem dados ainda'}
+function copyBk(){var t=$('abk');if(!t.value)return;t.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}
+ try{if(navigator.clipboard)navigator.clipboard.writeText(t.value)}catch(e){}
+ $('bmsg').textContent=ok?'Backup copiado ✅ Cole em um lugar seguro (WhatsApp para você mesmo, notas…).':'Código selecionado: copie manualmente.';$('atxt').textContent=ok?'✅ Backup copiado':'Código selecionado na aba Backup'}
+$('acp').onclick=copyBk;
+$('abtn').onclick=function(){document.querySelectorAll('nav button').forEach(function(x){x.classList.remove('on')});document.querySelectorAll('section').forEach(function(x){x.classList.remove('on')});$('bkp').classList.add('on');document.querySelector('[data-t=bkp]').classList.add('on');autoBk();copyBk();$('sc').scrollTop=0};
+function renderNotas(){var q=$('nbusca').value.toLowerCase();var l=(db.notas||[]).filter(function(n){return (n.t+' '+n.x).toLowerCase().indexOf(q)>-1}).sort(function(a,b){return (b.at||'').localeCompare(a.at||'')});
+ $('nlista').innerHTML=l.length?l.map(function(n){return '<div class="card"><b>'+esc(n.t||'Sem título')+'</b> <span class="muted">'+esc(n.at?br(n.at.slice(0,10)):'')+'</span><div style="white-space:pre-wrap;margin-top:6px">'+esc(n.x)+'</div><button class="btn s" data-ne="'+n.id+'">Editar</button><button class="btn d" data-nd="'+n.id+'">Excluir</button></div>'}).join(''):'<p class="muted">Nenhuma nota salva.</p>';
+ bind('[data-ne]',function(b){var n=by(db.notas,b.dataset.ne);$('nid').value=n.id;$('ntit').value=n.t;$('ntxt').value=n.x;$('ntitle').textContent='Editando nota';$('sc').scrollTop=0});
+ bind('[data-nd]',function(b){conf(b,function(){db.notas=db.notas.filter(function(x){return x.id!==b.dataset.nd})})});
+}
+function nclr(){['nid','ntit','ntxt'].forEach(function(k){$(k).value=''});$('ntitle').textContent='Nova nota'}
+$('nlimpar').onclick=nclr;$('nbusca').oninput=renderNotas;
+$('nsalvar').onclick=function(){if(!$('ntit').value.trim()&&!$('ntxt').value.trim())return;db.notas=db.notas||[];
+ var o={t:$('ntit').value.trim(),x:$('ntxt').value,at:iso(new Date())+'T'+new Date().toTimeString().slice(0,5)};
+ if($('nid').value){var n=by(db.notas,$('nid').value);for(var k in o)n[k]=o[k]}else{o.id=uid();db.notas.push(o)}
+ nclr();render()};
+function render(){renderNotas();renderLists();renderAss();renderHome();renderSol();applyCfg();autoBk();saveLocal();if(!storageOK)$('atxt').textContent='⚠️ Sem salvamento local. Copie o backup antes de sair.'}
+$('glink').onclick=function(){var n=$('mywa').value.replace(/\D/g,'');if(n&&n.length<=11)n='55'+n;$('lnk').value=FORM+(n?'?w='+n:'');$('lnk').select()};
+$('mkdiv').onclick=function(){if(!$('lnk').value)$('glink').onclick();var t=$('divtxt').value.trim()+'\n'+$('lnk').value;$('divfull').value=t;$('divwa').href='https://wa.me/?text='+encodeURIComponent(t)};
+$('divcp').onclick=function(){$('divfull').select()};
+$('mksup').onclick=function(){var n=$('mywa').value.replace(/\D/g,'');if(!n){$('mywa').focus();$('suplnk').value='Digite seu WhatsApp no campo acima primeiro.';return}if(n.length<=11)n='55'+n;
+ var l='https://wa.me/'+n+'?text='+encodeURIComponent($('suptxt').value);$('suplnk').value=l;
+ var t='🛟 Precisa de ajuda com sua assinatura? Toque no link e fale com o nosso suporte pelo WhatsApp:\n'+l;$('supfull').value=t;$('supwa').href='https://wa.me/?text='+encodeURIComponent(t)};
+$('supcp').onclick=function(){$('supfull').select()};
+$('addsol').onclick=function(){var m=$('paste').value.match(/STRM:([A-Za-z0-9+\/=]+)/);
+ try{if(!m)throw 0;var d=JSON.parse(decodeURIComponent(escape(atob(m[1]))));if(!d.nome)throw 0;
+  db.pend=db.pend||[];db.pend.push({id:uid(),d:d,st:'pend'});$('paste').value='';$('smsg').textContent='Solicitação de '+d.nome+' adicionada ✅';render()}
+ catch(e){$('smsg').textContent='Código não encontrado na mensagem.'}};
+$('capl').onclick=function(){db.cfg={};for(var f in MAP){var v=$(f).value.trim();if(v)db.cfg[MAP[f]]=v}applyCfg();saveLocal();$('cmsg').textContent='Títulos atualizados ✅'};
+$('crst').onclick=function(){db.cfg={};applyCfg();saveLocal();$('cmsg').textContent='Padrão restaurado.'};
+$('prev').onclick=function(){cur=new Date(cur.getFullYear(),cur.getMonth()-1,1);renderHome()};
+$('next').onclick=function(){cur=new Date(cur.getFullYear(),cur.getMonth()+1,1);renderHome()};
+$('busca').oninput=renderAss;
+$('asrv').onchange=function(){var s=by(db.servicos,$('asrv').value);if(s){if(!$('aval').value)$('aval').value=s.val;if(!Number($('amul').value))$('amul').value=s.mul||0;if(!Number($('ajur').value))$('ajur').value=s.jur||0;if(!$('apromo').value&&s.promo){$('apromo').value=s.promo;$('apfim').value=s.fim||''}}};
+$('aini').onchange=function(){if(!$('aven').value&&$('aini').value)$('aven').value=addM($('aini').value,+$('aren').value||1)};
+function aclr(){['aid','aplano','aini','aven','aval','apromo','apval','apfim','aobs','apes','asrv'].forEach(function(k){$(k).value=''});$('aren').value=1;$('amul').value=0;$('ajur').value=0;$('aext').checked=false;$('aextv').value=0;['auser','apass','aperf','aextn'].forEach(function(k){$(k).value=''});$('atitle').textContent='Nova assinatura'}
+$('alimpar').onclick=aclr;
+$('asalvar').onclick=function(){if(!$('apes').value||!$('asrv').value){$('apes').focus();return}
+ var o={pessoa:$('apes').value,srv:$('asrv').value,plano:$('aplano').value,ini:$('aini').value,ven:$('aven').value,val:parseFloat($('aval').value)||0,ren:parseInt($('aren').value)||1,promo:$('apromo').value,pval:parseFloat($('apval').value)||0,pfim:$('apfim').value,obs:$('aobs').value,mul:parseFloat($('amul').value)||0,jur:parseFloat($('ajur').value)||0,user:$('auser').value,pass:$('apass').value,perf:$('aperf').value,ext:$('aext').checked,extn:$('aextn').value,extv:parseFloat($('aextv').value)||0};
+ if($('aid').value){var a=by(db.assin,$('aid').value);for(var k in o)a[k]=o[k]}else{o.id=uid();db.assin.push(o)}
+ aclr();render()};
+function pclr(){['pid','pnome','pcel','pmail','pobs'].forEach(function(k){$(k).value=''});$('ptitle').textContent='Nova pessoa'}
+$('plimpar').onclick=pclr;
+$('psalvar').onclick=function(){if(!$('pnome').value.trim()){$('pnome').focus();return}
+ var o={nome:$('pnome').value.trim(),cel:$('pcel').value,mail:$('pmail').value,obs:$('pobs').value};
+ if($('pid').value){var p=by(db.pessoas,$('pid').value);for(var k in o)p[k]=o[k]}else{o.id=uid();db.pessoas.push(o)}
+ pclr();render()};
+function sclr(){['sid','snome','sval','spromo','sfim'].forEach(function(k){$(k).value=''});$('smul').value=0;$('sjur').value=0;$('stitle').textContent='Novo serviço'}
+$('slimpar').onclick=sclr;
+$('ssalvar').onclick=function(){if(!$('snome').value.trim()){$('snome').focus();return}
+ var o={nome:$('snome').value.trim(),val:parseFloat($('sval').value)||0,promo:$('spromo').value,fim:$('sfim').value,mul:parseFloat($('smul').value)||0,jur:parseFloat($('sjur').value)||0};
+ if($('sid').value){var s=by(db.servicos,$('sid').value);for(var k in o)s[k]=o[k]}else{o.id=uid();db.servicos.push(o)}
+ sclr();render()};
+$('bclr').onclick=function(){$('bk').value='';$('bk').focus();$('bmsg').textContent='Campo limpo. Cole o código salvo e toque em Restaurar backup.'};
+$('bpaste').onclick=function(){try{navigator.clipboard.readText().then(function(t){$('bk').value=t;$('bmsg').textContent='Código colado. Toque em Restaurar backup.'},function(){$('bk').focus();$('bmsg').textContent='Seu navegador não deixou colar sozinho: toque e segure no campo e escolha Colar.'})}catch(e){$('bk').focus();$('bmsg').textContent='Toque e segure no campo e escolha Colar.'}};
+$('exp').onclick=function(){$('bk').value=btoa(unescape(encodeURIComponent(JSON.stringify(db))));$('bk').select();$('bmsg').textContent='Backup gerado. Copie o código acima e guarde.'};
+$('imp').onclick=function(){try{var d=JSON.parse(decodeURIComponent(escape(atob($('bk').value.trim()))));if(!d.pessoas||!d.servicos||!d.assin)throw 0;db=d;if(!db.cfg)db.cfg={};if(!db.pend)db.pend=[];if(!db.notas)db.notas=[];render();$('bk').value='';$('bmsg').textContent='Backup restaurado ✅'}catch(e){$('bmsg').textContent='Código inválido.'}};
+render();
+</script>
+</body>
+</html>
