@@ -280,7 +280,7 @@ function saveLocal(){
 }
 async function loadCloud(){
  try{
-  var r=await fetch('/api/state',{cache:'no-store'});if(r.status===401){location.replace('/login.html');return;}if(!r.ok)throw Error('Não foi possível carregar o banco. Tente novamente.');
+  var r=await fetch('/api/state',{cache:'no-store'});if(r.status===401){location.replace('/login');return;}if(!r.ok)throw Error('Não foi possível carregar o banco. Tente novamente.');
   var result=await r.json();cloudVersion=result.version;
   if(result.data){db=result.data;lastConfirmed=JSON.stringify(safeDB());}
   else {db={pessoas:[],servicos:[],assin:[]};lastConfirmed=JSON.stringify(safeDB());}
@@ -289,7 +289,7 @@ async function loadCloud(){
   if(local&&!result.data){var v=document.createElement('div');v.className='card';v.style.borderLeftColor='#f5c518';var p=document.createElement('p');p.textContent='Há dados antigos neste navegador. Eles não foram enviados automaticamente. Use a aba Backup para restaurar seu código salvo.';v.appendChild(p);document.querySelector('main').prepend(v);}
  }catch(e){blockPage(e.message||'Sem conexão com o banco.');}
 }
-$('logout').onclick=async function(){if(inFlight){alert('Aguarde o salvamento terminar antes de sair.');return;}try{await fetch('/auth/logout',{method:'POST'});location.replace('/login.html')}catch(e){alert('Não foi possível sair.')}};
+$('logout').onclick=async function(){if(inFlight){alert('Aguarde o salvamento terminar antes de sair.');return;}try{await fetch('/auth/logout',{method:'POST'});location.replace('/login')}catch(e){alert('Não foi possível sair.')}};
 window.addEventListener('beforeunload',function(e){if(inFlight||changeQueued){e.preventDefault();e.returnValue='Aguarde o salvamento terminar.'}});
 var DEF={hT:'🎬 Streamings',hS:'Pessoas, assinaturas, vencimentos e promoções',n0:'🏠 Início',n1:'📺 Assinaturas',n2:'👤 Pessoas',n3:'🎞️ Serviços',n4:'💾 Backup',tAl:'Vencimentos em atenção',tPr:'🔥 Promoções ativas',tMes:'Vencimentos do mês'};
 var MAP={cT:'hT',cS:'hS',c0:'n0',c1:'n1',c2:'n2',c3:'n3',c4:'n4',cAl:'tAl',cPr:'tPr',cMes:'tMes'};

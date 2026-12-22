@@ -5,13 +5,13 @@ async function sha256(s){return Array.from(new Uint8Array(await crypto.subtle.di
 async function onRequest({request, env, next}) {
   const u = new URL(request.url);
   if (!env.DB || !env.APP_PASSWORD) return out(503, 'Serviço indisponível: configuração incompleta.');
-  if (u.pathname === '/cadastro.html' || u.pathname === '/login.html' || u.pathname === '/auth/login') { const response = await next(); const result = new Response(response.body,response); Object.entries(headers).forEach(([k,v])=>result.headers.set(k,v)); return result; }
+  if ((u.pathname === '/cadastro.html' || u.pathname === '/cadastro') || (u.pathname === '/login.html' || u.pathname === '/login') || u.pathname === '/auth/login') { const response = await next(); const result = new Response(response.body,response); Object.entries(headers).forEach(([k,v])=>result.headers.set(k,v)); return result; }
   let token = request.headers.get('Cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-session='))?.slice(15) || '';
-  if (!/^[0-9a-f]{64}$/.test(token)) return u.pathname.startsWith('/api/') || u.pathname.startsWith('/auth/') ? out(401,'Não autorizado') : Response.redirect(new URL('/login.html',u),302);
+  if (!/^[0-9a-f]{64}$/.test(token)) return u.pathname.startsWith('/api/') || u.pathname.startsWith('/auth/') ? out(401,'Não autorizado') : Response.redirect(new URL('/login',u),302);
   try {
     const h = await sha256(token);
     const session = await env.DB.prepare('SELECT expires_at FROM app_sessions WHERE token_hash = ? AND expires_at > ?').bind(h,Date.now()).first();
-    if(!session) return u.pathname.startsWith('/api/') || u.pathname.startsWith('/auth/') ? out(401,'Sessão expirada') : Response.redirect(new URL('/login.html',u),302);
+    if(!session) return u.pathname.startsWith('/api/') || u.pathname.startsWith('/auth/') ? out(401,'Sessão expirada') : Response.redirect(new URL('/login',u),302);
     if (!['GET','HEAD','OPTIONS'].includes(request.method) && request.headers.get('Origin') !== u.origin) return out(403,'Origem inválida');
     const response = await next();
     const result = new Response(response.body,response); Object.entries(headers).forEach(([k,v])=>result.headers.set(k,v)); return result;
