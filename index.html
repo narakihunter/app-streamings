@@ -62,6 +62,7 @@ body{padding-left:0;padding-bottom:0}
 <button data-t="ass" id="n1">📺 Assinaturas</button>
 <button data-t="pes" id="n2">👤 Pessoas</button>
 <button data-t="srv" id="n3">🎞️ Serviços</button>
+<button data-t="pag" id="nP">💰 Pagamentos</button>
 <button data-t="sol" id="nS">📥 Solicitações</button>
 <button data-t="not" id="nN">📝 Notas</button>
 <button data-t="bkp" id="n4">💾 Backup</button>
@@ -156,6 +157,32 @@ body{padding-left:0;padding-bottom:0}
   <button class="btn s" id="slimpar">Limpar</button>
  </div>
  <div id="slista"></div>
+</section>
+
+
+<section id="pag">
+ <div class="card">
+  <b>💰 Pagamentos do mês</b>
+  <label>Mês para o painel</label><input id="pmonth" type="month">
+  <div class="stat" style="margin-top:12px">
+   <div>Recebido no mês<br><b id="pReceived">R$ 0,00</b></div>
+   <div>A receber neste mês<br><b id="pDue">R$ 0,00</b></div>
+  </div>
+  <p class="muted">O registro é manual: marque o pagamento somente depois que o cliente pagar. Isso não cobra o cliente nem processa Pix/cartão.</p>
+ </div>
+ <div class="card">
+  <b>Registrar pagamento recebido</b>
+  <label>Assinatura / cliente com vencimento em aberto no mês selecionado</label><select id="payAss"></select>
+  <div class="row">
+   <div><label>Valor recebido (R$)</label><input id="payVal" type="number" step="0.01" min="0.01" inputmode="decimal"></div>
+   <div><label>Data do pagamento</label><input id="payDate" type="date"></div>
+  </div>
+  <label>Forma de pagamento (opcional)</label><select id="payMethod"><option value="">Não informada</option><option>Pix</option><option>Dinheiro</option><option>Transferência</option><option>Cartão</option><option>Outro</option></select>
+  <button class="btn w" id="paySave">✅ Confirmar pagamento e renovar</button>
+  <div id="payMsg" class="muted" role="status"></div>
+ </div>
+ <h3>Valores a receber</h3><div id="payDueList"></div>
+ <h3>Pagamentos recebidos no mês</h3><div id="payHistory"></div>
 </section>
 
 <section id="sol">
@@ -259,8 +286,8 @@ Problema: </textarea>
 </div>
 
 <script>
-var db={pessoas:[],servicos:[],assin:[]};
-var KEY='streamings_app_v1',storageOK=true,cloudReady=false,cloudVersion=0,lastConfirmed='',inFlight=false,blocked=false,changeQueued=false;
+var db={pessoas:[],servicos:[],assin:[],payments:[]};
+var KEY='streamings_app_v1',storageOK=true,cloudReady=false,cloudVersion=0,lastConfirmed='',inFlight=false,blocked=false,changeQueued=false,pendingPaymentSave=false;
 function safeDB(){var safe=JSON.parse(JSON.stringify(db));(safe.assin||[]).forEach(function(a){delete a.pass;delete a.perf});return safe;}
 function blockPage(message){blocked=true;var el=$('loadingMask');el.style.display='grid';$('lockerror').innerHTML='';var p=document.createElement('p');p.textContent=message;$('lockerror').appendChild(p);var a=document.createElement('button');a.textContent='Recarregar';a.onclick=function(){location.reload()};$('lockerror').appendChild(a);var b=document.createElement('button');b.textContent='Copiar backup do que está nesta tela';b.onclick=function(){var code=btoa(unescape(encodeURIComponent(JSON.stringify(safeDB()))));navigator.clipboard.writeText(code).then(function(){b.textContent='Copiado'},function(){prompt('Copie este código:',code)})};$('lockerror').appendChild(b);}
 function saveLocal(){
@@ -275,14 +302,14 @@ function saveLocal(){
    if(!r.ok)throw Error('Não foi possível confirmar o salvamento. Copie o backup antes de recarregar.');
    var res=await r.json();cloudVersion=res.version;lastConfirmed=json;inFlight=false;
    if(changeQueued||JSON.stringify(safeDB())!==lastConfirmed){saveLocal();return;}
-   $('atxt').textContent='✅ Salvo no banco do Cloudflare';
+   $('atxt').textContent='✅ Salvo no banco do Cloudflare';if(pendingPaymentSave){pendingPaymentSave=false;$('payMsg').textContent='Pagamento gravado no Cloudflare e vencimento renovado ✅'}
  }).catch(function(e){inFlight=false;blockPage(e.message||'Falha de conexão. Copie o backup antes de recarregar.');});
 }
 async function loadCloud(){
  try{
   var r=await fetch('/api/state',{cache:'no-store'});if(r.status===401){location.replace('/login');return;}if(!r.ok)throw Error('Não foi possível carregar o banco. Tente novamente.');
   var result=await r.json();cloudVersion=result.version;
-  if(result.data){db=result.data;lastConfirmed=JSON.stringify(safeDB());}
+  if(result.data){db=result.data;if(!Array.isArray(db.payments))db.payments=[];lastConfirmed=JSON.stringify(safeDB());}
   else {db={pessoas:[],servicos:[],assin:[]};lastConfirmed=JSON.stringify(safeDB());}
   cloudReady=true;render();$('atxt').textContent='✅ Conectado ao banco do Cloudflare';$('loadingMask').style.display='none';
   var local=null;try{local=localStorage.getItem(KEY)}catch(e){}
@@ -295,7 +322,7 @@ var DEF={hT:'🎬 Streamings',hS:'Pessoas, assinaturas, vencimentos e promoçõe
 var MAP={cT:'hT',cS:'hS',c0:'n0',c1:'n1',c2:'n2',c3:'n3',c4:'n4',cAl:'tAl',cPr:'tPr',cMes:'tMes'};
 function cfgGet(k){return (db.cfg&&db.cfg[k])||DEF[k]}
 function navSet(el,t){var m=t.match(/^(\S+)\s+(.*)$/);var ic=m&&/[^\x00-\x7f]/.test(m[1])?m[1]:'',lb=m&&ic?m[2]:t;el.innerHTML='<span class="ic">'+esc(ic||lb.charAt(0))+'</span><span class="lb">'+esc(ic?lb:'')+'</span>'}
-function applyCfg(){for(var f in MAP){var k=MAP[f];if(/^n\d$/.test(k))navSet($(k),cfgGet(k));else $(k).textContent=cfgGet(k);$(f).value=cfgGet(k)}navSet($("nS"),"📥 Pedidos");navSet($("nC"),"⚙️ Ajustes");navSet($("nN"),"📝 Notas");document.title=cfgGet('hT').replace(/^[^\w]+/,'')||'Streamings'}
+function applyCfg(){for(var f in MAP){var k=MAP[f];if(/^n\d$/.test(k))navSet($(k),cfgGet(k));else $(k).textContent=cfgGet(k);$(f).value=cfgGet(k)}navSet($("nP"),"💰 Pagamentos");navSet($("nS"),"📥 Pedidos");navSet($("nC"),"⚙️ Ajustes");navSet($("nN"),"📝 Notas");document.title=cfgGet('hT').replace(/^[^\w]+/,'')||'Streamings'}
 function $(i){return document.getElementById(i)}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -417,7 +444,22 @@ $('nsalvar').onclick=function(){if(!$('ntit').value.trim()&&!$('ntxt').value.tri
  var o={t:$('ntit').value.trim(),x:$('ntxt').value,at:iso(new Date())+'T'+new Date().toTimeString().slice(0,5)};
  if($('nid').value){var n=by(db.notas,$('nid').value);for(var k in o)n[k]=o[k]}else{o.id=uid();db.notas.push(o)}
  nclr();render()};
-function render(){renderNotas();renderLists();renderAss();renderHome();renderSol();applyCfg();autoBk();saveLocal();}
+function monthKey(d){return (d||'').slice(0,7)}
+function renderPayments(){
+ var month=$('pmonth').value||iso(today).slice(0,7), paid=(db.payments||[]).filter(function(x){return monthKey(x.paidAt)===month});
+ var due=db.assin.filter(function(a){return monthKey(a.ven)===month&&!((db.payments||[]).some(function(x){return x.assinatura===a.id&&x.coverage===a.ven}))}).sort(function(a,b){return (a.ven||'').localeCompare(b.ven||'')});
+ $('pReceived').textContent=brl(paid.reduce(function(t,x){return t+Number(x.valor||0)},0));
+ $('pDue').textContent=brl(due.reduce(function(t,a){return t+Number(atraso(a).total||0)},0));
+ $('payAss').innerHTML='<option value="">— Escolha uma cobrança em aberto —</option>'+due.map(function(a){var p=by(db.pessoas,a.pessoa)||{},sv=by(db.servicos,a.srv)||{};return '<option value="'+esc(a.id)+'">'+esc(p.nome||'Cliente')+' · '+esc(sv.nome||'Serviço')+' · vence '+br(a.ven)+' · '+brl(atraso(a).total)+'</option>'}).join('');
+ $('payDueList').innerHTML=due.length?due.map(function(a){var p=by(db.pessoas,a.pessoa)||{nome:'?'},sv=by(db.servicos,a.srv)||{nome:'?'};return '<div class="card"><b>'+esc(p.nome)+'</b> · '+esc(sv.nome)+'<div>Vencimento: '+br(a.ven)+' · A receber: <b>'+brl(atraso(a).total)+'</b></div><button class="btn" data-paypick="'+esc(a.id)+'">Registrar pagamento</button></div>'}).join(''):'<div class="card muted">Nenhuma cobrança em aberto para este mês.</div>';
+ $('payHistory').innerHTML=paid.length?paid.slice().sort(function(a,b){return (b.paidAt||'').localeCompare(a.paidAt||'')}).map(function(x){var a=by(db.assin,x.assinatura)||{},p={nome:x.cliente||((by(db.pessoas,a.pessoa)||{}).nome)||'Cliente removido'},sv={nome:x.servico||((by(db.servicos,a.srv)||{}).nome)||'Serviço removido'};return '<div class="card"><b>'+esc(p.nome)+'</b> · '+esc(sv.nome)+'<div>Recebido '+br(x.paidAt)+' · Cobria vencimento de '+br(x.coverage)+'</div><div>Valor: <b>'+brl(x.valor)+'</b>'+(x.metodo?' · '+esc(x.metodo):'')+'</div><span class="tag ok">Pago · renovado até '+br(x.novoVencimento||a.ven)+'</span></div>'}).join(''):'<div class="card muted">Nenhum pagamento registrado neste mês.</div>';
+ document.querySelectorAll('[data-paypick]').forEach(function(b){b.onclick=function(){$('payAss').value=b.dataset.paypick;$('payAss').dispatchEvent(new Event('change'));$('sc').scrollTop=0}});
+}
+$('pmonth').value=iso(today).slice(0,7);$('payDate').value=iso(today);
+$('pmonth').onchange=renderPayments;
+$('payAss').onchange=function(){var a=by(db.assin,$('payAss').value);$('payVal').value=a?atraso(a).total.toFixed(2):''};
+$('paySave').onclick=function(){var a=by(db.assin,$('payAss').value),v=Number($('payVal').value),date=$('payDate').value||iso(today);if(!a){$('payMsg').textContent='Escolha uma cobrança em aberto.';return}if(!Number.isFinite(v)||v<=0){$('payMsg').textContent='Informe um valor recebido válido.';return}var expected=Math.round(atraso(a).total*100);if(Math.round(v*100)!==expected){$('payMsg').textContent='Para renovar automaticamente, informe o valor integral desta cobrança: '+brl(expected/100)+'.';return}if((db.payments||[]).some(function(x){return x.assinatura===a.id&&x.coverage===a.ven})){ $('payMsg').textContent='Este vencimento já consta como pago. Atualize a tela.';return}var p=by(db.pessoas,a.pessoa)||{},sv=by(db.servicos,a.srv)||{};if(!confirm('Confirmar recebimento de '+brl(v)+' de '+(p.nome||'cliente')+' ('+(sv.nome||'assinatura')+')? O vencimento será renovado em '+(Number(a.ren)||1)+' mês(es).'))return;db.payments=db.payments||[];var coverage=a.ven,novoVencimento=addM(a.ven,Number(a.ren)||1);db.payments.push({id:uid(),assinatura:a.id,cliente:p.nome||'',servico:sv.nome||'',coverage:coverage,novoVencimento:novoVencimento,paidAt:date,valor:Math.round(v*100)/100,metodo:$('payMethod').value||''});a.ven=novoVencimento;pendingPaymentSave=true;$('payMsg').textContent='Salvando pagamento no Cloudflare…';$('payAss').value='';$('payVal').value='';render()};
+function render(){renderNotas();renderLists();renderAss();renderHome();renderPayments();renderSol();applyCfg();autoBk();saveLocal();}
 $('glink').onclick=function(){var n=$('mywa').value.replace(/\D/g,'');if(n&&n.length<=11)n='55'+n;$('lnk').value=FORM+(n?'?w='+n:'');$('lnk').select()};
 $('mkdiv').onclick=function(){if(!$('lnk').value)$('glink').onclick();var t=$('divtxt').value.trim()+'\n'+$('lnk').value;$('divfull').value=t;$('divwa').href='https://wa.me/?text='+encodeURIComponent(t)};
 $('divcp').onclick=function(){$('divfull').select()};
