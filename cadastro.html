@@ -49,6 +49,7 @@ textarea{min-height:90px}
 <script>
 function $(i){return document.getElementById(i)}
 var w=(new URLSearchParams(location.search).get('w')||'').replace(/\D/g,'');
+var servico=new URLSearchParams(location.search).get('servico')||''; if(servico.length<=100) $('srv').value=servico;
 $('env').onclick=function(){
  var d={nome:$('nome').value.trim(),cel:$('cel').value.trim(),mail:$('mail').value.trim(),srv:$('srv').value.trim(),obs:$('obs').value.trim(),ini:$('ini').value};
  if(!d.nome||!d.cel||!d.srv){$('err').textContent='Preencha nome, celular e serviço.';return}

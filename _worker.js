@@ -5,7 +5,7 @@ async function sha256(s){return Array.from(new Uint8Array(await crypto.subtle.di
 async function onRequest({request, env, next}) {
   const u = new URL(request.url);
   if (!env.DB || !env.APP_PASSWORD) return out(503, 'Serviço indisponível: configuração incompleta.');
-  if ((u.pathname === '/cadastro.html' || u.pathname === '/cadastro') || (u.pathname === '/login.html' || u.pathname === '/login') || u.pathname === '/auth/login') { const response = await next(); const result = new Response(response.body,response); Object.entries(headers).forEach(([k,v])=>result.headers.set(k,v)); return result; }
+  if ((u.pathname === '/menu-servicos.html' || u.pathname === '/menu-servicos') || (u.pathname === '/cadastro.html' || u.pathname === '/cadastro') || (u.pathname === '/login.html' || u.pathname === '/login') || u.pathname === '/auth/login') { const response = await next(); const result = new Response(response.body,response); Object.entries(headers).forEach(([k,v])=>result.headers.set(k,v)); return result; }
   let token = request.headers.get('Cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-session='))?.slice(15) || '';
   if (!/^[0-9a-f]{64}$/.test(token)) return u.pathname.startsWith('/api/') || u.pathname.startsWith('/auth/') ? out(401,'Não autorizado') : Response.redirect(new URL('/login',u),302);
   try {

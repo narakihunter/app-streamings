@@ -193,6 +193,15 @@ body{padding-left:0;padding-bottom:0}
 
 <section id="sol">
  <div class="card">
+  <b>🎬 Menu de serviços para clientes</b>
+  <p class="muted">Digite seu WhatsApp no campo abaixo e gere um link do menu. O cliente pode escolher um serviço e preencher o cadastro; o WhatsApp é aberto para revisão, sem envio automático.</p>
+  <button class="btn" id="menuLinkBtn" type="button">Gerar link do menu</button>
+  <label for="menuLink">Link público do menu</label><input id="menuLink" readonly placeholder="O link aparece aqui">
+  <a class="btn s" id="menuOpen" href="menu-servicos.html" target="_blank" rel="noopener">Abrir menu</a>
+  <a class="btn w" id="menuShare" href="https://wa.me/" target="_blank" rel="noopener">Compartilhar no WhatsApp</a>
+  <button class="btn s" id="menuCopy" type="button">Selecionar link</button>
+ </div>
+ <div class="card">
   <b>🔗 Link de cadastro para clientes</b>
   <p class="muted">Digite seu WhatsApp com DDD. O link gerado abre o formulário e o cliente envia o cadastro direto para você.</p>
   <label>Seu WhatsApp</label><input id="mywa" type="tel" placeholder="95 99999-9999">
@@ -493,6 +502,10 @@ function makeReceipt(x){if(!x||pendingPaymentSave){alert('O recibo só fica disp
 function validarPix(payload,amount){var crc=payload.slice(-4),base=payload.slice(0,-4);return /^000201/.test(payload)&&payload.indexOf('alkhamjmd@gmail.com')>=0&&payload.indexOf(PIX_MERCHANT)>=0&&payload.indexOf(PIX_CITY)>=0&&payload.indexOf(tlv('54',(cents(amount)/100).toFixed(2)))>=0&&crc===crc16(base)}
 
 function render(){renderNotas();renderLists();renderAss();renderHome();renderPayments();renderPendentes();renderSol();applyCfg();autoBk();saveLocal();}
+function updateMenuLink(){var n=$('mywa').value.replace(/\D/g,'');if(n&&n.length<=11)n='55'+n;var u=new URL('menu-servicos.html',location.href);if(n)u.searchParams.set('w',n);$('menuLink').value=u.href;$('menuOpen').href=u.href;$('menuShare').href='https://wa.me/?text='+encodeURIComponent('🎬 ALUCISTREAMINGS — Menu de serviços\n'+u.href)}
+$('mywa').addEventListener('input',updateMenuLink);updateMenuLink();
+$('menuLinkBtn').onclick=function(){updateMenuLink();$('menuLink').select()};
+$('menuCopy').onclick=function(){updateMenuLink();$('menuLink').select()};
 $('glink').onclick=function(){var n=$('mywa').value.replace(/\D/g,'');if(n&&n.length<=11)n='55'+n;$('lnk').value=FORM+(n?'?w='+n:'');$('lnk').select()};
 $('mkdiv').onclick=function(){if(!$('lnk').value)$('glink').onclick();var t=$('divtxt').value.trim()+'\n'+$('lnk').value;$('divfull').value=t;$('divwa').href='https://wa.me/?text='+encodeURIComponent(t)};
 $('divcp').onclick=function(){$('divfull').select()};
