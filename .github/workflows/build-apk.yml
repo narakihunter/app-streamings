@@ -41,3 +41,4 @@ jobs:
         run: |
           gh release create "apk-teste-${{ github.run_id }}" Streamings-teste.apk --target "$GITHUB_SHA" --title "Streamings Android - versão de teste" --notes "APK de teste assinado com chave de depuração. Requer internet e Android 6.0 ou superior."
 # WebView aponta para a versão em produção no Cloudflare.
+# Recompilação para a versão online publicada em 2026-12-30.
