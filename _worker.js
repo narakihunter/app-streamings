@@ -4,6 +4,7 @@ function out(status, text){ return new Response(text, {status, headers}); }
 async function sha256(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');}
 async function onRequest({request, env, next}) {
   const u = new URL(request.url);
+  if (u.pathname === '/api/menu-availability' && request.method === 'GET') return next();
   if (!env.DB || !env.APP_PASSWORD) return out(503, 'Serviço indisponível: configuração incompleta.');
   if ((u.pathname === '/menu-servicos.html' || u.pathname === '/menu-servicos') || (u.pathname === '/cadastro.html' || u.pathname === '/cadastro') || (u.pathname === '/login.html' || u.pathname === '/login') || u.pathname === '/auth/login') { const response = await next(); const result = new Response(response.body,response); Object.entries(headers).forEach(([k,v])=>result.headers.set(k,v)); return result; }
   let token = request.headers.get('Cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-session='))?.slice(15) || '';
@@ -60,6 +61,13 @@ async function onRequestPost({request,env}) {
 return {onRequestPost};
 })();
 
+const menuAvailability = (() => {
+const caps={'NETFLIX TV':5,'NETFLIX CELULAR':8,'PRIME VIDEO':6,'PARAMOUNT+':5,'DISNEY+':8,'MAX':6};
+function platform(name){var n=String(name||'').trim().toUpperCase().replace(/\s+/g,' ');if(n==='HBO MAX'||n==='MAX')return 'MAX';if(n==='IPTV'||n.indexOf('IPTV ')===0)return 'IPTV';return Object.prototype.hasOwnProperty.call(caps,n)?n:''}
+async function onRequestGet({env}){var headers={'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff'};try{var row=await env.DB.prepare('SELECT data FROM app_state WHERE id=1').first(),d=row?JSON.parse(row.data):null,sv={},used={};Object.keys(caps).forEach(function(k){used[k]=0});used.IPTV=0;if(d&&Array.isArray(d.servicos)&&Array.isArray(d.assin)){d.servicos.forEach(function(s){if(s&&s.id)sv[s.id]=s.nome});d.assin.forEach(function(a){if(!a)return;var ids=Array.isArray(a.srvs)&&a.srvs.length?a.srvs:(a.srv?[a.srv]:[]),has={};ids.forEach(function(id){var p=platform(sv[id]);if(p)has[p]=1});Object.keys(has).forEach(function(p){used[p]++})})}var result={};Object.keys(caps).forEach(function(k){result[k]={limit:caps[k],used:used[k],available:Math.max(0,caps[k]-used[k])}});result.IPTV={limit:null,used:used.IPTV,available:null};return new Response(JSON.stringify(result),{status:200,headers:headers})}catch(_){return new Response(JSON.stringify({error:'Disponibilidade temporariamente indisponível.'}),{status:503,headers:headers})}}
+return {onRequestGet:onRequestGet};
+})();
+
 const state = (() => {
 const h={'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff'};
 function result(status,obj){return new Response(JSON.stringify(obj),{status,headers:h});}
@@ -74,6 +82,12 @@ async function onRequestPut({env,request}) {
   const v=JSON.parse(text), data=v.data;
   if(!Number.isSafeInteger(v.version)||v.version<0||!data||typeof data!=='object'||!Array.isArray(data.pessoas)||!Array.isArray(data.servicos)||!Array.isArray(data.assin))return result(400,{error:'Dados inválidos.'});
   for(const a of data.assin){if(a&&typeof a==='object'){delete a.pass;delete a.perf;}}
+  const caps={'NETFLIX TV':5,'NETFLIX CELULAR':8,'PRIME VIDEO':6,'PARAMOUNT+':5,'DISNEY+':8,'MAX':6};
+  const platform=name=>{const n=String(name||'').trim().toUpperCase().replace(/\s+/g,' ');if(n==='HBO MAX'||n==='MAX')return 'MAX';if(n==='IPTV'||n.startsWith('IPTV '))return 'IPTV';return Object.prototype.hasOwnProperty.call(caps,n)?n:''};
+  const byId={};data.servicos.forEach(s=>{if(s&&s.id)byId[s.id]=s.nome});
+  const used={};Object.keys(caps).forEach(k=>used[k]=0);
+  for(const a of data.assin){if(!a||typeof a!=='object')continue;const ids=Array.isArray(a.srvs)&&a.srvs.length?a.srvs:(a.srv?[a.srv]:[]),has={};for(const id of ids){const p=platform(byId[id]);if(p)has[p]=1;}for(const p of Object.keys(has)){if(caps[p])used[p]++;}}
+  for(const p of Object.keys(caps)){if(used[p]>caps[p])return result(422,{error:'Limite de vagas excedido para '+p+'. A alteração não foi salva.'});}
   const json=JSON.stringify(data);
   const r=await env.DB.prepare('INSERT INTO app_state(id,version,data) SELECT 1,1,? WHERE ?=0 ON CONFLICT(id) DO NOTHING').bind(json,v.version).run();
   if(r.meta.changes===1)return result(200,{version:1});
@@ -92,6 +106,7 @@ export default {
     const next = async () => {
       if (path === '/auth/login' && request.method === 'POST') return login.onRequestPost({request,env});
       if (path === '/auth/logout' && request.method === 'POST') return logout.onRequestPost({request,env});
+      if (path === '/api/menu-availability' && request.method === 'GET') return menuAvailability.onRequestGet({request,env});
       if (path === '/api/state' && request.method === 'GET') return state.onRequestGet({request,env});
       if (path === '/api/state' && request.method === 'PUT') return state.onRequestPut({request,env});
       if (path.startsWith('/api/') || path.startsWith('/auth/')) return new Response('Não encontrado', {status:404});
