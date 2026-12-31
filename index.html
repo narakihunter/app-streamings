@@ -363,7 +363,7 @@ function st(a){var d=diff(a.ven);if(d===null)return['','Sem data'];
  if(d<0)return['late','Vencida há '+(-d)+' d'];if(d===0)return['soon','Vence hoje'];
  if(d<=7)return['soon','Vence em '+d+' d'];return['ok','Vence em '+d+' d']}
 function atraso(a){var d=diff(a.ven);if(d===null||d>=0)return{dias:0,multa:0,juros:0,total:valor(a)};var dias=-d,m=Number(a.mul||0),j=Number(a.jur||0)*dias;return{dias:dias,multa:m,juros:j,total:valor(a)+m+j}}
-var SLOT_CAPS={'NETFLIX TV':5,'NETFLIX CELULAR':8,'PRIME VIDEO':6,'PARAMOUNT+':5,'DISNEY+':8,'MAX':6};
+var SLOT_CAPS={'NETFLIX TV':5,'NETFLIX CELULAR':8,'PRIME VIDEO':6,'PARAMOUNT+':5,'DISNEY+':8,'MAX':6,'GLOBOPLAY':5,'SPOTIFY':6};
 var comboSelected=[];
 function slotPlatform(name){var n=String(name||'').trim().toUpperCase().replace(/\s+/g,' ');if(n==='HBO MAX'||n==='MAX')return 'MAX';if(n==='IPTV'||n.indexOf('IPTV ')===0)return 'IPTV';return Object.prototype.hasOwnProperty.call(SLOT_CAPS,n)?n:''}
 function srvIds(a){return a&&Array.isArray(a.srvs)&&a.srvs.length?a.srvs:(a&&a.srv?[a.srv]:[])}

@@ -62,7 +62,7 @@ return {onRequestPost};
 })();
 
 const menuAvailability = (() => {
-const caps={'NETFLIX TV':5,'NETFLIX CELULAR':8,'PRIME VIDEO':6,'PARAMOUNT+':5,'DISNEY+':8,'MAX':6};
+const caps={'NETFLIX TV':5,'NETFLIX CELULAR':8,'PRIME VIDEO':6,'PARAMOUNT+':5,'DISNEY+':8,'MAX':6,'GLOBOPLAY':5,'SPOTIFY':6};
 function platform(name){var n=String(name||'').trim().toUpperCase().replace(/\s+/g,' ');if(n==='HBO MAX'||n==='MAX')return 'MAX';if(n==='IPTV'||n.indexOf('IPTV ')===0)return 'IPTV';return Object.prototype.hasOwnProperty.call(caps,n)?n:''}
 async function onRequestGet({env}){var headers={'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff'};try{var row=await env.DB.prepare('SELECT data FROM app_state WHERE id=1').first(),d=row?JSON.parse(row.data):null,sv={},used={};Object.keys(caps).forEach(function(k){used[k]=0});used.IPTV=0;if(d&&Array.isArray(d.servicos)&&Array.isArray(d.assin)){d.servicos.forEach(function(s){if(s&&s.id)sv[s.id]=s.nome});d.assin.forEach(function(a){if(!a)return;var ids=Array.isArray(a.srvs)&&a.srvs.length?a.srvs:(a.srv?[a.srv]:[]),has={};ids.forEach(function(id){var p=platform(sv[id]);if(p)has[p]=1});Object.keys(has).forEach(function(p){used[p]++})})}var result={};Object.keys(caps).forEach(function(k){result[k]={limit:caps[k],used:used[k],available:Math.max(0,caps[k]-used[k])}});result.IPTV={limit:null,used:used.IPTV,available:null};return new Response(JSON.stringify(result),{status:200,headers:headers})}catch(_){return new Response(JSON.stringify({error:'Disponibilidade temporariamente indisponível.'}),{status:503,headers:headers})}}
 return {onRequestGet:onRequestGet};
@@ -82,7 +82,7 @@ async function onRequestPut({env,request}) {
   const v=JSON.parse(text), data=v.data;
   if(!Number.isSafeInteger(v.version)||v.version<0||!data||typeof data!=='object'||!Array.isArray(data.pessoas)||!Array.isArray(data.servicos)||!Array.isArray(data.assin))return result(400,{error:'Dados inválidos.'});
   for(const a of data.assin){if(a&&typeof a==='object'){delete a.pass;delete a.perf;}}
-  const caps={'NETFLIX TV':5,'NETFLIX CELULAR':8,'PRIME VIDEO':6,'PARAMOUNT+':5,'DISNEY+':8,'MAX':6};
+  const caps={'NETFLIX TV':5,'NETFLIX CELULAR':8,'PRIME VIDEO':6,'PARAMOUNT+':5,'DISNEY+':8,'MAX':6,'GLOBOPLAY':5,'SPOTIFY':6};
   const platform=name=>{const n=String(name||'').trim().toUpperCase().replace(/\s+/g,' ');if(n==='HBO MAX'||n==='MAX')return 'MAX';if(n==='IPTV'||n.startsWith('IPTV '))return 'IPTV';return Object.prototype.hasOwnProperty.call(caps,n)?n:''};
   const byId={};data.servicos.forEach(s=>{if(s&&s.id)byId[s.id]=s.nome});
   const used={};Object.keys(caps).forEach(k=>used[k]=0);
